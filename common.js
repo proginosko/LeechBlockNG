@@ -105,6 +105,8 @@ const GENERAL_OPTIONS = {
 	timerMaxHours: { type: "string", def: "24", id: "timerMaxHours" }, // default: 24 hours
 	timerBadge: { type: "boolean", def: true, id: "timerBadge" }, // default: enabled
 	orm: { type: "string", def: "", id: "overrideMins" }, // default: no prespecified override
+	overrideCooldownMins: { type: "string", def: "", id: "overrideCooldownMins" },
+	overrideCooldownUntil: { type: "number", def: 0, id: null }, // seconds since epoch
 	orln: { type: "string", def: "", id: "overrideLimitNum" }, // default: no prespecified limit number
 	orlp: { type: "string", def: "", id: "overrideLimitPeriod" }, // default: no prespecified limit period
 	ora: { type: "string", def: "0", id: "overrideAccess" }, // default: no password or code

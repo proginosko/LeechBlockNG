@@ -30,6 +30,7 @@ var gIgnoreJumpSecs = 0;
 var gAllFocused = false;
 var gUseDocFocus = true;
 var gOverrideIcon = false;
+var gOverrideQueue = Promise.resolve();
 var gSaveSecsCount = 0;
 var gTickerID;
 var gTickerSecs = 1; // update every second by default
@@ -1409,21 +1410,35 @@ function cancelLockdown(set) {
 	saveTimeData();
 }
 
-// Apply override
+// Serialize activations and cancellations, including the storage write.
 //
 function applyOverride(endTime) {
-	//log("applyOverride: " + endTime);
+	gOverrideQueue = gOverrideQueue.then(() => saveOverride(endTime)).catch(function (error) {
+		warn("Cannot save override: " + error);
+		return { ok: false };
+	});
+	return gOverrideQueue;
+}
 
+async function saveOverride(endTime) {
 	if (!gGotOptions) {
-		return;
+		return { ok: false };
 	}
 
-	let options = {};
-
-	// Set override end time
-	options["oret"] = gOptions["oret"] = endTime;
+	// Canceling stops access but leaves any scheduled wait in place.
+	let options = { oret: endTime };
 
 	if (endTime) {
+		let until = gOptions["overrideCooldownUntil"];
+		if (until > Date.now() / 1000) {
+			return { ok: false, waitUntil: until };
+		}
+		let cooldown = gOptions["overrideCooldownMins"];
+		if (cooldown && checkPosIntFormat(cooldown) && cooldown.length <= 6) {
+			// endTime includes the extension's clock offset. Store real elapsed time.
+			options["overrideCooldownUntil"] = endTime - gClockOffset * 60 + cooldown * 60;
+		}
+
 		// Get current time in seconds
 		let now = Math.floor(Date.now() / 1000) + (gClockOffset * 60);
 
@@ -1446,16 +1461,14 @@ function applyOverride(endTime) {
 			orlps = 0;
 			orlc = 0;
 		}
-		options["orlps"] = gOptions["orlps"] = orlps;
-		options["orlc"] = gOptions["orlc"] = orlc;
+		options["orlps"] = orlps;
+		options["orlc"] = orlc;
 	}
 
-	// Save updated options to storage
-	gStorage.set(options).catch(
-		function (error) { warn("Cannot set options: " + error); }
-	);
-
+	await gStorage.set(options);
+	Object.assign(gOptions, options);
 	updateIcon();
+	return { ok: true };
 }
 
 // Reset rollover time for set applicable to active tab
@@ -1818,8 +1831,7 @@ function handleMessage(message, sender, sendResponse) {
 
 		case "override":
 			// Override requested
-			applyOverride(message.endTime);
-			break;
+			return applyOverride(message.endTime);
 
 		case "password":
 			// Password successfully entered

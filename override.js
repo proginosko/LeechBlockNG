@@ -18,6 +18,7 @@ var gAccessHashCode;
 var gClockOffset;
 var gOverrideConfirm;
 var gOverrideMins;
+var gOverridePending = false;
 var gOverrideLimit = false;
 var gOverrideLimitPeriod;
 var gOverrideLimitLeft;
@@ -70,6 +71,12 @@ function initializePage() {
 
 		gOverrideConfirm = options["orc"];
 		gOverrideMins = options["orm"];
+
+		// Report an existing wait before prompting for a password or access code.
+		if (options["overrideCooldownUntil"] > Date.now() / 1000) {
+			showOverrideCooldown(options["overrideCooldownUntil"]);
+			return;
+		}
 
 		// Check override limit (if specified)
 		let orln = options["orln"];
@@ -260,9 +267,16 @@ function resizePromptInputHeight(numLines) {
 	codeInput.replaceWith(textarea);
 }
 
+function showOverrideCooldown(until) {
+	$("#cooldownEnd").text(new Date(until * 1000).toLocaleString(undefined, gClockTimeOpts));
+	$("#alertOverrideCooldown").dialog("open");
+}
+
 // Activate override
 //
-function activateOverride() {
+async function activateOverride() {
+	if (gOverridePending) return;
+
 	// Get duration from form if not already specified
 	if (!gOverrideMins) {
 		gOverrideMins = $("#mins").val();
@@ -282,7 +296,24 @@ function activateOverride() {
 		type: "override",
 		endTime: endTime
 	};
-	browser.runtime.sendMessage(message);
+	// A different tab may have activated an override while this one was open.
+	gOverridePending = true;
+	let result;
+	try {
+		result = await browser.runtime.sendMessage(message);
+	} catch (error) {
+		warn("Cannot activate override: " + error);
+	} finally {
+		gOverridePending = false;
+	}
+	if (result && result.waitUntil) {
+		showOverrideCooldown(result.waitUntil);
+		return;
+	}
+	if (!result || !result.ok) {
+		$("#alertOverrideError").dialog("open");
+		return;
+	}
 
 	if (gOverrideConfirm) {
 		// Show confirmation dialog
@@ -363,7 +394,7 @@ $("div[id^='alert']").dialog({
 		OK: function () { $(this).dialog("close"); }
 	}
 });
-$("#alertLimitReached").dialog({
+$("#alertLimitReached, #alertOverrideCooldown, #alertOverrideError").dialog({
 	close: function (event, ui) { closePage(); }
 });
 $("#alertOverrideActivated").dialog({
