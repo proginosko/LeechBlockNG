@@ -330,6 +330,13 @@ function saveOptions(event) {
 		$("#alertBadMinutes").dialog("open");
 		return false;
 	}
+	let cooldownMins = $("#overrideCooldownMins").val();
+	if (!checkPosIntFormat(cooldownMins) || cooldownMins.length > 6) {
+		$("#tabs").tabs("option", "active", gNumSets);
+		$("#overrideCooldownMins").focus();
+		$("#alertBadMinutes").dialog("open");
+		return false;
+	}
 	let overrideLimitNum = $("#overrideLimitNum").val();
 	if (!checkPosIntFormat(overrideLimitNum)) {
 		$("#tabs").tabs("option", "active", gNumSets);
