@@ -151,6 +151,9 @@ function initForm(numSets) {
 	$("#exportOptionsJSON").click(exportOptionsJSON);
 	$("#exportOptionsSync").click(exportOptionsSync);
 	$("#importOptionsSync").click(importOptionsSync);
+	$("#webdavTest").click(testWebDAVConnection);
+	$("#webdavPush").click(pushWebDAVSettings);
+	$("#webdavPull").click(pullWebDAVSettings);
 	$("#openDiagnostics").click(openDiagnostics);
 	$("#saveOptions").button();
 	$("#saveOptions").click({ closeOptions: false }, saveOptions);
@@ -178,6 +181,8 @@ function initForm(numSets) {
 		let index = ui.newTab.index();
 		gTabIndex = (index < gNumSets) ? index : (index - gNumSets - 2);
 	}
+
+	loadWebDAVConfig();
 }
 
 // Swap two sets
@@ -1114,6 +1119,171 @@ function openDiagnostics() {
 	browser.tabs.create({ url: fullURL });
 }
 
+// Load WebDAV configuration
+//
+function loadWebDAVConfig() {
+	browser.storage.local.get("webdavConfig").then(
+		function (result) {
+			let config = result.webdavConfig;
+			if (!config) return;
+
+			getElement("webdavURL").value = config.url || "";
+			getElement("webdavUsername").value = config.username || "";
+			getElement("webdavPassword").value = config.password || "";
+			getElement("webdavPath").value =
+				config.path || "leechblock/settings.json";
+		},
+		function (error) {
+			warn("Cannot load WebDAV configuration: " + error);
+		}
+	);
+}
+
+// Save WebDAV configuration
+//
+function saveWebDAVConfig() {
+	let config = {
+		url: getElement("webdavURL").value.trim(),
+		username: getElement("webdavUsername").value,
+		password: getElement("webdavPassword").value,
+		path: getElement("webdavPath").value.trim(),
+	};
+
+	return browser.storage.local.set({ webdavConfig: config }).then(
+		function () {
+			return config;
+		},
+		function (error) {
+			warn("Cannot save WebDAV configuration: " + error);
+			throw error;
+		}
+	);
+}
+
+// Test WebDAV connection
+//
+function testWebDAVConnection() {
+	const status = getElement("webdavStatus");
+
+	status.textContent = "Testing connection...";
+
+	saveWebDAVConfig()
+		.then(function () {
+			return browser.runtime.sendMessage({
+				type: "webdav-test"
+			});
+		})
+		.then(function (result) {
+			status.textContent = result.message;
+		})
+		.catch(function (error) {
+			status.textContent = "Connection failed: " + error.message;
+		});
+}
+
+// Push settings to WebDAV
+//
+function pushWebDAVSettings() {
+	const status = getElement("webdavStatus");
+
+	saveWebDAVConfig()
+		.then(function () {
+
+			// Ask before overwriting the remote file
+			if (!confirm("Overwrite the settings on the server with your current settings?")) {
+				status.textContent = "Upload cancelled.";
+				return;
+			}
+
+			status.textContent = "Uploading settings...";
+
+			const json = JSON.stringify(compileExportOptions(false));
+
+			return browser.runtime.sendMessage({
+				type: "webdav-push",
+				data: json,
+			}).then(function (result) {
+				status.textContent = result.message;
+			});
+		})
+		.catch(function (error) {
+			status.textContent = "Upload failed: " + error.message;
+		});
+}
+
+// Pull settings from WebDAV
+//
+function pullWebDAVSettings() {
+	const status = getElement("webdavStatus");
+
+	status.textContent = "Downloading settings...";
+
+	saveWebDAVConfig()
+		.then(function () {
+			return browser.runtime.sendMessage({
+				type: "webdav-pull",
+			});
+		})
+		.then(function (result) {
+			if (!result.success) {
+				throw new Error(result.message);
+			}
+
+			let options;
+
+			try {
+				options = JSON.parse(result.data);
+			} catch (error) {
+				throw new Error("The remote file contains invalid JSON.");
+			}
+
+			if (!options || typeof options != "object" || Array.isArray(options)) {
+				throw new Error("The remote file does not contain valid settings.");
+			}
+
+			// Reject json that is not a leechblock export
+			if (!("numSets" in options)) {
+				throw new Error("The remote file does not contain LeechBlock settings.");
+			}
+
+			// Preserve local passwords.
+			const localOptions = compileExportOptions(true);
+
+			for (let name in localOptions) {
+				if (
+					name == "password" ||
+					name == "orp" ||
+					name.startsWith("passwordSetSpec")
+				) {
+					options[name] = localOptions[name];
+				}
+			}
+
+			// Keep local values for settings the remote file does not have
+			for (let name in localOptions) {
+				if (!(name in options)) {
+					options[name] = localOptions[name];
+				}
+			}
+
+			// Validate imported settings.
+			cleanOptions(options);
+
+			// Confirm before replacing the current form settings.
+			if (!confirm("Replace your current settings with the downloaded settings?")) {
+				status.textContent = "Import cancelled.";
+				return;
+			}
+
+			applyImportOptions(options);
+
+			$("#alertImportSuccess").dialog("open");
+		})
+		.catch(function (error) {
+			status.textContent = "Download failed: " + error.message;
+		});
+}
+
 // Swap options for two block sets
 //
 function swapSetOptions(set1, set2) {
@@ -1247,7 +1417,8 @@ function disableGeneralOptions() {
 		"accessPasswordShow",
 		"exportOptions", "importOptions", "importFile",
 		"exportOptionsJSON",
-		"exportOptionsSync", "importOptionsSync"
+		"exportOptionsSync", "importOptionsSync",
+		"webdavPull"
 	];
 	for (let item of items) {
 		getElement(item).disabled = true;
@@ -1259,7 +1430,8 @@ function disableGeneralOptions() {
 function disableImportOptions() {
 	// Disable all import options
 	let items = [
-		"importOptions", "importFile", "importOptionsSync"
+		"importOptions", "importFile", "importOptionsSync",
+		"webdavPull"
 	];
 	for (let item of items) {
 		getElement(item).disabled = true;
