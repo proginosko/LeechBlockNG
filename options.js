@@ -1271,8 +1271,7 @@ function pullWebDAVSettings() {
 
 			applyImportOptions(options);
 
-			getElement("webdavStatus").textContent =
-				"Settings downloaded and applied. Remember to click Save Options.";
+			$("#alertImportSuccess").dialog("open");
 		})
 		.catch(function (error) {
 			status.textContent = "Download failed: " + error.message;
