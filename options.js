@@ -1253,6 +1253,13 @@ function pullWebDAVSettings() {
 				}
 			}
 
+			// Keep local values for settings the remote file does not have
+			for (let name in localOptions) {
+				if (!(name in options)) {
+					options[name] = localOptions[name];
+				}
+			}
+
 			// Validate imported settings.
 			cleanOptions(options);
 
