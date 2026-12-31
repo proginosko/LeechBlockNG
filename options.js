@@ -1186,19 +1186,25 @@ function testWebDAVConnection() {
 function pushWebDAVSettings() {
 	const status = getElement("webdavStatus");
 
-	status.textContent = "Uploading settings...";
-
 	saveWebDAVConfig()
 		.then(function () {
+
+			// Ask before overwriting the remote file
+			if (!confirm("Overwrite the settings on the server with your current settings?")) {
+				status.textContent = "Upload cancelled.";
+				return;
+			}
+
+			status.textContent = "Uploading settings...";
+
 			const json = JSON.stringify(compileExportOptions(false));
 
 			return browser.runtime.sendMessage({
 				type: "webdav-push",
 				data: json,
+			}).then(function (result) {
+				status.textContent = result.message;
 			});
-		})
-		.then(function (result) {
-			status.textContent = result.message;
 		})
 		.catch(function (error) {
 			status.textContent = "Upload failed: " + error.message;
