@@ -91,6 +91,10 @@
 
 	"name": "__MSG_extensionName__",
 
+	"content_security_policy": {
+		"extension_pages": "script-src 'self'; object-src 'self';"
+	},
+
 	"options_ui": {
 		"page": "options.html",
 		"open_in_tab": true

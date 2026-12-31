@@ -1749,6 +1749,105 @@ function handleCommand(command) {
 	}
 }
 
+async function getWebDAVConfig() {
+	const { webdavConfig: config } = await browser.storage.local.get("webdavConfig");
+
+	if (!config || !config.url || !config.username || !config.password) {
+		throw new Error("Please configure your WebDAV settings first.");
+	}
+
+	const url = new URL(config.url);
+	if (url.protocol !== "https:" && url.protocol !== "http:") {
+		throw new Error("Server URL must use HTTP or HTTPS.");
+	}
+
+	return config;
+}
+
+function getBaseURL(config) {
+	return new URL(config.url.replace(/\/*$/, "/"));
+}
+
+function getFileURL(config) {
+	if (!config.path) {
+		throw new Error("Please specify a remote file path.");
+	}
+
+	const baseURL = getBaseURL(config);
+	const fileURL = new URL(config.path.replace(/^\/+/, ""), baseURL);
+
+	if (fileURL.origin !== baseURL.origin) {
+		throw new Error("Remote file path must remain on the WebDAV server.");
+	}
+
+	return fileURL;
+}
+
+function webdavFetch(config, url, method, headers = {}, body) {
+	// encode as utf-8 so non-latin-1 characters work
+	const bytes = new TextEncoder().encode(config.username + ":" + config.password);
+	const auth = "Basic " + btoa(String.fromCharCode(...bytes));
+
+	return fetch(url, {
+		method,
+		headers: { Authorization: auth, ...headers },
+		body,
+		credentials: "omit",
+		cache: "no-store"
+	});
+}
+
+function checkResponse(response) {
+	if (!response.ok) {
+		throw new Error("Server responded with HTTP " + response.status);
+	}
+}
+
+async function createWebDAVFolders(config, fileURL) {
+	const baseURL = getBaseURL(config);
+	const parts = fileURL.pathname.slice(baseURL.pathname.length).split("/").slice(0, -1);
+	let folderURL = baseURL.href;
+
+	for (const part of parts) {
+		folderURL += part + "/";
+		const response = await webdavFetch(config, folderURL, "MKCOL");
+
+		// 405 usually means the folder already exists
+		if (response.status !== 405) {
+			checkResponse(response);
+		}
+	}
+}
+
+async function testWebDAVConnection() {
+	const config = await getWebDAVConfig();
+	const response = await webdavFetch(config, getBaseURL(config).href, "PROPFIND", { Depth: "0" });
+	checkResponse(response);
+
+	return { success: true, message: "Connection successful!" };
+}
+
+async function pushWebDAVSettings(data) {
+	const config = await getWebDAVConfig();
+	const fileURL = getFileURL(config);
+	await createWebDAVFolders(config, fileURL);
+
+	const response = await webdavFetch(config, fileURL.href, "PUT",
+		{ "Content-Type": "application/json" }, data);
+	checkResponse(response);
+
+	return { success: true, message: "Settings uploaded successfully!" };
+}
+
+async function pullWebDAVSettings() {
+	const config = await getWebDAVConfig();
+	const response = await webdavFetch(config, getFileURL(config).href, "GET",
+		{ Accept: "application/json" });
+	checkResponse(response);
+
+	return { success: true, data: await response.text() };
+}
+
 function handleMessage(message, sender, sendResponse) {
 	if (!sender) {
 		warn("No sender!");
@@ -1845,6 +1944,47 @@ function handleMessage(message, sender, sendResponse) {
 			sendResponse();
 			break;
 
+		case "webdav-test":
+			testWebDAVConnection().then(
+				function (result) {
+					sendResponse(result);
+				},
+				function (error) {
+					sendResponse({
+						success: false,
+						message: error.message
+					});
+				}
+			);
+			return true;
+
+		case "webdav-push":
+			pushWebDAVSettings(message.data).then(
+				function (result) {
+					sendResponse(result);
+				},
+				function (error) {
+					sendResponse({
+						success: false,
+						message: error.message,
+					});
+				}
+			);
+			return true;
+
+		case "webdav-pull":
+			pullWebDAVSettings().then(
+				function (result) {
+					sendResponse(result);
+				},
+				function (error) {
+					sendResponse({
+						success: false,
+						message: error.message,
+					});
+				}
+			);
+			return true;
 	}
 }
 
