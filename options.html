@@ -658,50 +658,49 @@
 								<label for="autoExportSync">Automatically export options to sync storage (as backup) whenever options are saved</label>
 							</p>
 							</span>
-							<hr>
-							<div id="webdavSync">
-								<h3>Remote Sync (WebDAV)</h3>
-								<p>
-								<label for="webdavURL">Server URL:</label><br>
+						</fieldset>
+						<fieldset>
+							<legend>Remote Sync (WebDAV)</legend>
+							<p>
+								<label for="webdavURL">Server URL:</label>
 								<input
-										type="url"
-										id="webdavURL"
-										size="60"
-										placeholder="https://cloud.example.com/remote.php/dav/files/username/"
-										>
-								</p>
-								<p>
-								<label for="webdavUsername">Username:</label><br>
+									type="url"
+									id="webdavURL"
+									size="60"
+									placeholder="https://cloud.example.com/remote.php/dav/files/username/"
+									>
+							</p>
+							<p>
+								<label for="webdavUsername">Username:</label>
 								<input
-										type="text"
-										id="webdavUsername"
-										autocomplete="username"
-										>
-								</p>
-								<p>
-								<label for="webdavPassword">Password:</label><br>
+									type="text"
+									id="webdavUsername"
+									autocomplete="username"
+									>
+							</p>
+							<p>
+								<label for="webdavPassword">Password:</label>
 								<input
-										type="password"
-										id="webdavPassword"
-										autocomplete="current-password"
-										>
-								</p>
-								<p>
-								<label for="webdavPath">Remote file path:</label><br>
+									type="password"
+									id="webdavPassword"
+									autocomplete="current-password"
+									>
+							</p>
+							<p>
+								<label for="webdavPath">Remote file path:</label>
 								<input
-										type="text"
-										id="webdavPath"
-										value="leechblock/settings.json"
-										size="40"
-										>
-								</p>
-								<p>
+									type="text"
+									id="webdavPath"
+									value="leechblock/settings.json"
+									size="60"
+									>
+							</p>
+							<p>
 								<button id="webdavTest" type="button">Test Connection</button>
 								<button id="webdavPush" type="button">Push Settings</button>
 								<button id="webdavPull" type="button">Pull Settings</button>
-								</p>
-								<p id="webdavStatus" role="status" aria-live="polite"></p>
-							</div>
+							</p>
+							<p id="webdavStatus" role="status" aria-live="polite"></p>
 						</fieldset>
 					</div>
 					<div id="paneAbout">
