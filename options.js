@@ -89,22 +89,37 @@ function initForm(numSets) {
 			$(`#${name}${set}`).change(function (e) { updateSubOptions(set); });
 		}
 		$(`#allDay${set}`).click(function (e) { $(`#times${set}`).val(ALL_DAY_TIMES); });
-		$(`#blockURL${set}`).change(function (e) { updatePasswordPageOptions(set); });
+		$(`#blockURL${set}`).change(function (e) {
+			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
+		});
 		$(`#defaultPage${set}`).click(function (e) {
 			$(`#blockURL${set}`).val(DEFAULT_BLOCK_URL);
 			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
 		});
 		$(`#delayingPage${set}`).click(function (e) {
 			$(`#blockURL${set}`).val(DELAYED_BLOCK_URL);
 			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
 		});
 		$(`#passwordPage${set}`).click(function (e) {
 			$(`#blockURL${set}`).val(PASSWORD_BLOCK_URL);
 			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
+		});
+		$(`#cameraPage${set}`).click(function (e) {
+			$(`#blockURL${set}`).val(CAMERA_BLOCK_URL);
+			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
 		});
 		$(`#blankPage${set}`).click(function (e) {
 			$(`#blockURL${set}`).val("about:blank");
 			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
+		});
+		$(`#cameraTest${set}`).click(function (e) {
+			testCameraPermission(set);
 		});
 		$(`#resetOpts${set}`).click(function (e) {
 			resetSetOptions(set);
@@ -233,6 +248,36 @@ function updatePasswordPageOptions(set) {
 	$(`#passwordPageOpts${set}`).css("display", show ? "" : "none");
 }
 
+// Update show/hide camera page options
+//
+function updateCameraPageOptions(set) {
+	let show = $(`#blockURL${set}`).val() == CAMERA_BLOCK_URL;
+	$(`#cameraPageOpts${set}`).css("display", show ? "" : "none");
+}
+
+// Request camera permission briefly to verify access (and let Firefox remember it)
+//
+async function testCameraPermission(set) {
+	let status = getElement(`cameraTestStatus${set}`);
+	if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+		if (status) status.innerText = "Camera API not available.";
+		return;
+	}
+	if (status) status.innerText = "Requesting permission...";
+	try {
+		let stream = await navigator.mediaDevices.getUserMedia({
+			video: { facingMode: "user" },
+			audio: false
+		});
+		for (let track of stream.getTracks()) {
+			track.stop();
+		}
+		if (status) status.innerText = "Camera access granted.";
+	} catch (error) {
+		if (status) status.innerText = "Camera access failed: " + (error && error.name ? error.name : error);
+	}
+}
+
 // Save options to local storage (returns true if success)
 //
 function saveOptions(event) {
@@ -246,6 +291,7 @@ function saveOptions(event) {
 		let limitOffset = $(`#limitOffset${set}`).val();
 		let delaySecs = $(`#delaySecs${set}`).val();
 		let delayAllowMins = $(`#delayAllowMins${set}`).val();
+		let cameraSecs = $(`#cameraSecs${set}`).val();
 		let minBlock = $(`#minBlock${set}`).val();
 		let reloadSecs = $(`#reloadSecs${set}`).val();
 		let waitSecs = $(`#waitSecs${set}`).val();
@@ -280,6 +326,12 @@ function saveOptions(event) {
 			$("#tabs").tabs("option", "active", (set - 1));
 			$(`#delayAllowMins${set}`).focus();
 			$("#alertBadMinutes").dialog("open");
+			return false;
+		}
+		if (!checkPosIntFormat(cameraSecs)) {
+			$("#tabs").tabs("option", "active", (set - 1));
+			$(`#cameraSecs${set}`).focus();
+			$("#alertBadSeconds").dialog("open");
 			return false;
 		}
 		if (!checkPosIntFormat(minBlock)) {
@@ -655,8 +707,9 @@ function retrieveOptions() {
 			// Apply custom set name to tab (if specified)
 			updateBlockSetName(set, options[`setName${set}`]);
 
-			// Update show/hide password page options
+			// Update show/hide password and camera page options
 			updatePasswordPageOptions(set);
+			updateCameraPageOptions(set);
 
 			// Update enabled/disabled state of sub-options
 			updateSubOptions(set);
@@ -920,8 +973,9 @@ function applyImportOptions(options) {
 		// Apply custom set name to tab (if specified)
 		updateBlockSetName(set, options[`setName${set}`]);
 
-		// Update show/hide password page options
+		// Update show/hide password and camera page options
 		updatePasswordPageOptions(set);
+		updateCameraPageOptions(set);
 
 		// Update enabled/disabled state of sub-options
 		updateSubOptions(set);
@@ -1193,8 +1247,9 @@ function resetSetOptions(set) {
 	// Update enabled/disabled state of sub-options
 	updateSubOptions(set);
 
-	// Update show/hide password page options
+	// Update show/hide password and camera page options
 	updatePasswordPageOptions(set);
+	updateCameraPageOptions(set);
 }
 
 // Disable (or re-enable) options for block set
@@ -1218,7 +1273,8 @@ function disableSetOptions(set, disabled) {
 	let items = [
 		"resetOpts",
 		"allDay",
-		"defaultPage", "delayingPage", "blankPage",
+		"defaultPage", "delayingPage", "cameraPage", "blankPage",
+		"cameraTest",
 		"clearRegExpBlock", "genRegExpBlock",
 		"clearRegExpAllow", "genRegExpAllow",
 		"clearRegExpKeyword", "genRegExpKeyword",

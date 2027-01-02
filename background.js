@@ -8,6 +8,7 @@ const EXTENSION_URL = browser.runtime.getURL("");
 const BLOCKED_PAGE_URL = browser.runtime.getURL(BLOCKED_PAGE);
 const DELAYED_PAGE_URL = browser.runtime.getURL(DELAYED_PAGE);
 const PASSWORD_PAGE_URL = browser.runtime.getURL(PASSWORD_PAGE);
+const CAMERA_PAGE_URL = browser.runtime.getURL(CAMERA_PAGE);
 
 function log(message) { console.log("[LBNG] " + message); }
 function warn(message) { console.warn("[LBNG] " + message); }
@@ -472,6 +473,7 @@ function checkTab(id, isBeforeNav, isRepeat) {
 			|| url.startsWith(BLOCKED_PAGE_URL)
 			|| url.startsWith(DELAYED_PAGE_URL)
 			|| url.startsWith(PASSWORD_PAGE_URL)
+			|| url.startsWith(CAMERA_PAGE_URL)
 			|| (url.startsWith(LEECHBLOCK_URL) && gOptions["allowLBWebsite"])) {
 		return false; // not blocked
 	}
@@ -749,8 +751,11 @@ function checkTab(id, isBeforeNav, isRepeat) {
 							browser.history.addUrl({ url: pageURLWithHash });
 						}
 
-						// Get final URL for block page
-						blockURL = getLocalizedURL(blockURL)
+						// Get final URL for block page (keep camera.html unlocalized until translations exist)
+						let baseBlockURL = /^camera\.html\?/.test(blockURL)
+								? "/" + blockURL
+								: getLocalizedURL(blockURL);
+						blockURL = baseBlockURL
 								.replace(/\$K/g, keyword ? keyword : "")
 								.replace(/\$S/g, set)
 								.replace(/\$U/g, pageURLWithHash);
@@ -1194,6 +1199,12 @@ function createBlockInfo(id, url) {
 	// Get reloading time (if specified)
 	let reloadSecs = gOptions[`reloadSecs${blockedSet}`];
 
+	// Get camera page options
+	let cameraSecs = gOptions[`cameraSecs${blockedSet}`];
+	let cameraPrompt = gOptions[`cameraPrompt${blockedSet}`];
+	let cameraMirror = gOptions[`cameraMirror${blockedSet}`];
+	let cameraAutoLoad = gOptions[`cameraAutoLoad${blockedSet}`];
+
 	return {
 		theme: theme,
 		customStyle: customStyle,
@@ -1207,7 +1218,11 @@ function createBlockInfo(id, url) {
 		unblockTime: unblockTime,
 		delaySecs: delaySecs,
 		delayCancel: delayCancel,
-		reloadSecs: reloadSecs
+		reloadSecs: reloadSecs,
+		cameraSecs: cameraSecs,
+		cameraPrompt: cameraPrompt,
+		cameraMirror: cameraMirror,
+		cameraAutoLoad: cameraAutoLoad
 	};
 }
 
@@ -1768,6 +1783,14 @@ function handleMessage(message, sender, sendResponse) {
 			// Block info requested by blocking page
 			let info = createBlockInfo(sender.tab.id, sender.url);
 			sendResponse(info);
+			break;
+
+		case "camera":
+			// Camera page countdown completed
+			allowBlockedPage(sender.tab.id,
+					message.blockedURL,
+					message.blockedSet,
+					gOptions[`cameraAutoLoad${message.blockedSet}`]);
 			break;
 
 		case "close":

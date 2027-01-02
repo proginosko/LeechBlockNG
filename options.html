@@ -171,6 +171,7 @@
 								<button id="defaultPage1" type="button">Default Page</button>
 								<button id="delayingPage1" type="button">Delaying Page</button>
 								<button id="passwordPage1" type="button">Password Page</button>
+								<button id="cameraPage1" type="button">Camera Page</button>
 								<button id="blankPage1" type="button">Blank Page</button>
 							</p>
 							<div id="passwordPageOpts1">
@@ -187,6 +188,31 @@
 								<p>
 									<label>Set-specific password:</label>
 									<input id="passwordSetSpec1" type="password" size="40">
+								</p>
+							</div>
+							<div id="cameraPageOpts1">
+								<p>
+									Duration to keep camera page open:
+									<input id="cameraSecs1" type="text" size="4" title="Leave blank to stay blocked for the full block duration">
+									second(s) (leave blank for full block duration)
+								</p>
+								<p>
+									<label for="cameraPrompt1">Custom prompt text above the camera (optional):</label>
+								</p>
+								<p>
+									<input id="cameraPrompt1" type="text" size="60" placeholder="Example: Why are you here?">
+								</p>
+								<p>
+									<input id="cameraMirror1" type="checkbox">
+									<label for="cameraMirror1">Mirror camera image</label>
+									&nbsp;&nbsp;&nbsp;&nbsp;
+									<input id="cameraAutoLoad1" type="checkbox">
+									<label for="cameraAutoLoad1">Automatically load blocked page when timer reaches zero</label>
+								</p>
+								<p>
+									<button id="cameraTest1" type="button">Grant / Test Camera Permission</button>
+									&nbsp;
+									<span id="cameraTestStatus1"></span>
 								</p>
 							</div>
 							<p>

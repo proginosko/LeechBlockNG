@@ -8,7 +8,7 @@
 			"64": "icons/leechblock64.png"
 		},
 		"default_popup": "popup.html",
-		"default_title": "LeechBlock"
+		"default_title": "LeechBlock (Camera Test)"
 	},
 
 	"author": "James Anderson",
@@ -19,7 +19,7 @@
 
 	"browser_specific_settings": {
 		"gecko": {
-			"id": "leechblockng@proginosko.com",
+			"id": "leechblockng-camera-test@local.test",
 			"data_collection_permissions": {
 				"required": ["none"]
 			},
